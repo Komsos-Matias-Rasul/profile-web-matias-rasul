@@ -38,7 +38,7 @@ const nextConfig = {
     return [
       {
         source: "/zaitun",
-        destination: "/zaitun/2025/11",
+        destination: "/zaitun/2026/12",
         permanent: false
       }
     ]
