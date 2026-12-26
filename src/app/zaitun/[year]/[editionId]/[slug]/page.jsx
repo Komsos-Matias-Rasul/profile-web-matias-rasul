@@ -6,6 +6,7 @@ import { HiHome } from "react-icons/hi";
 import { MdChevronRight } from "react-icons/md";
 import { AdCarousell } from "@/components/AdCarousell";
 import { AdCarouselConstructor } from "@/helpers/ads";
+import { normalizeNonBreakingSpaces, sanitizePlainText } from "@/helpers/text";
 
 export const generateMetadata = async ({ params }) => {
   const param = await params
@@ -15,20 +16,22 @@ export const generateMetadata = async ({ params }) => {
   if (error) return
 
   const { content } = data
+  const cleanTitle = sanitizePlainText(content.title)
+  const cleanDescription = sanitizePlainText(content.thumbText)
 
   return {
-    title: {absolute: content.title},
+    title: {absolute: cleanTitle},
     alternates: {
       canonical: `/${year}/${editionId}/${slug}`,
     },
     authors: [{name: content.writerName}],
-    description: content.thumbText,
+    description: cleanDescription,
     openGraph: {
       type: 'article',
       locale: 'id_ID',
       url: `/${year}/${editionId}/${slug}`,
-      title: content.title,
-      description: content.thumbText,
+      title: cleanTitle,
+      description: cleanDescription,
       publishedTime: content.publishedAt,
       authors: [content.writerName],
       images: [
@@ -36,7 +39,7 @@ export const generateMetadata = async ({ params }) => {
           url: process.env.GCLOUD_PREFIX + content.thumbImg,
           width: 1080,
           height: 1350,
-          alt: content.title,
+          alt: cleanTitle,
         },
       ],
     },
@@ -44,46 +47,59 @@ export const generateMetadata = async ({ params }) => {
 }
 
 const Contents = ({articleContent}) => {
-  const jsonData = JSON.parse(articleContent)
+  let jsonData = { blocks: [] }
+  try {
+    const parsed = typeof articleContent === "string" ? JSON.parse(articleContent) : articleContent
+    if (parsed && Array.isArray(parsed.blocks)) {
+      jsonData = parsed
+    }
+  } catch (_err) {
+    jsonData = { blocks: [] }
+  }
   return (
-    <div className="mb-20">
+    <div className="mb-20 min-w-0">
       {
         jsonData.blocks.map((block) => {
           if (block.type === "quote") {
             return (
               <div key={block.id} className="border-b-2 border-xmas-tertiary/25 mb-4 pb-4">
-                <div className="text-xmas-dark/75 text-lg lg:text-xl pl-8 font-serif italic" dangerouslySetInnerHTML={{__html: block.data.text}}></div>
+                <div className="text-xmas-dark/75 text-lg lg:text-xl pl-8 font-serif italic break-words" dangerouslySetInnerHTML={{__html: normalizeNonBreakingSpaces(block.data?.text || "")}}></div>
               </div>
             ) 
           }
           if (block.type === 'paragraph') {
-            return <div key={block.id} className="mb-4 text-xmas-dark text-base lg:text-lg" dangerouslySetInnerHTML={{__html: block.data.text}}></div>
+            return <div key={block.id} className="mb-4 text-xmas-dark text-base lg:text-lg break-words" dangerouslySetInnerHTML={{__html: normalizeNonBreakingSpaces(block.data?.text || "")}}></div>
           }
           if (block.type === 'image') {
+            const cleanCaption = sanitizePlainText(block.data?.caption || "")
             return (
               <div key={block.id} className="my-8">
                 <Image
                   src={process.env.GCLOUD_PREFIX + block.data.file.url}
-                  alt={block.data.caption}
+                  alt={cleanCaption}
                   sizes="(max-width: 768px) 100vw, 50vw"
                   height={0}
                   width={1080}
                   className="w-full rounded-xl" />
-                <p className="text-sm italic ">{block.data.caption}</p>
+                <p className="text-sm italic break-words">{cleanCaption}</p>
               </div>
             )
           }
           if (block.type === "list") {
+            const items = Array.isArray(block.data?.items) ? block.data.items : []
             return (
               <ul key={block.id} className={"pl-8 list-outside mb-4 " + (block.data.style === "unordered" ? " list-disc" : " list-decimal")}>
                   {
-                    block.data.items.map((listItem, i) => <li key={i} className="text-xmas-dark text-base lg:text-lg" dangerouslySetInnerHTML={{__html: listItem.content}} />)
+                    items.map((listItem, i) => {
+                      const itemHtml = typeof listItem === "string" ? listItem : (listItem?.content || "")
+                      return <li key={i} className="text-xmas-dark text-base lg:text-lg break-words" dangerouslySetInnerHTML={{__html: normalizeNonBreakingSpaces(itemHtml)}} />
+                    })
                   }
               </ul>
             )
           }
           if (block.type === "header") {
-            return <h3 key={block.id} className="text-xmas-dark text-lg lg:text-xl font-bold">{block.data.text}</h3>
+            return <h3 key={block.id} className="text-xmas-dark text-lg lg:text-xl font-bold mb-3 break-words" dangerouslySetInnerHTML={{__html: normalizeNonBreakingSpaces(block.data?.text || "")}} />
           }
         })
       }
@@ -105,7 +121,16 @@ const GetArticleData = async (param) => {
     }
     const articleData = await res.json()
     content = articleData.data
-    const adsJson = JSON.parse(articleData.data.ads)
+    let adsJson = {}
+    if (articleData.data?.ads) {
+      try {
+        adsJson = typeof articleData.data.ads === "string"
+          ? JSON.parse(articleData.data.ads)
+          : articleData.data.ads
+      } catch (_adsErr) {
+        adsJson = {}
+      }
+    }
     if (adsJson?.side) {
       adCarousels = AdCarouselConstructor(adsJson.side, 3)
     }
@@ -130,9 +155,11 @@ const ArticlePage = async ({params}) => {
   if (error) return <div>Error</div>
 
   const { content, adCarousels, adFCarousels } = data
+  const cleanTitle = sanitizePlainText(content.title)
+  const editionHomeHref = `/zaitun/${param.year}/${param.editionId}`
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <div className="flex">
         <div className="h-screen w-[55%] fixed hidden md:flex">
           <div className="w-[16%] min-w-[180px] hidden lg:block flex-shrink-0 h-full bg-zinc-800 p-2">
@@ -152,7 +179,7 @@ const ArticlePage = async ({params}) => {
           </div>
           <div className="px-2 py-6 h-full border-r border-xmas-tertiary/20 bg-xmas-neutral flex flex-col justify-between">
             <div className="flex flex-col gap-2">
-              <Link href="/zaitun">
+              <Link href={editionHomeHref}>
                 <div title="Beranda" className="p-2 hover:bg-xmas-tertiary/20 rounded-lg transition-colors">
                   <HiHome className="text-2xl text-xmas-tertiary"/>
                 </div>
@@ -184,13 +211,13 @@ const ArticlePage = async ({params}) => {
               </div>
             </div>
             <div className="absolute flex items-end p-4 h-full">
-              <h1 className="text-6xl font-ibara font-bold leading-tight text-xmas-neutral">
-                {content.title}
+              <h1 className="text-6xl font-ibara font-bold leading-tight text-xmas-neutral break-words">
+                {cleanTitle}
               </h1>
             </div>
           </div>
-          <div className="w-full md:w-[45%] py-10 px-4 flex-shrink-0">
-            <div className="w-full max-w-max md:max-w-prose">
+          <div className="w-full md:w-[45%] py-10 px-4 flex-shrink-0 min-w-0">
+            <div className="w-full max-w-full md:max-w-prose min-w-0">
               {
                 adCarousels ?
                 <div className="flex lg:hidden justify-center mx-auto mb-20">
@@ -203,17 +230,17 @@ const ArticlePage = async ({params}) => {
                 </div>
                 : null
               }
-              <div className="flex gap-2 items-center text-sm mb-8 w-full md:w-2/3 lg:w-1/2">
-                <Link href="/zaitun" className="text-xmas-tertiary">Beranda</Link>
+              <div className="flex gap-2 items-center text-sm mb-8 w-full md:w-2/3 lg:w-1/2 min-w-0">
+                <Link href={editionHomeHref} className="text-xmas-tertiary flex-shrink-0">Beranda</Link>
                 <MdChevronRight className="text-neutral-600 flex-shrink-0"/>
-                <p className="text-xmas-tertiary font-semibold truncate">{content.title}</p>
+                <p className="text-xmas-tertiary font-semibold truncate">{cleanTitle}</p>
               </div>
               <div className="mb-8">
                 <div className="pb-3 border-b border-xmas-secondary/50 flex flex-col gap-4">
-                  <h1 className="text-5xl lg:text-7xl font-ibara font-semibold text-xmas-primary leading-none hidden md:block">{content.title}</h1>
+                  <h1 className="text-5xl lg:text-7xl font-ibara font-semibold text-xmas-primary leading-none hidden md:block break-words">{cleanTitle}</h1>
                   <div className="flex items-center gap-2">
-                    <div>
-                      <p className="text-xs text-xmas-secondary font-semibold font-heading uppercase">{content.writerName}</p>
+                    <div className="min-w-0">
+                      <p className="text-xs text-xmas-secondary font-semibold font-heading uppercase break-words">{sanitizePlainText(content.writerName)}</p>
                       <p className="text-xs text-xmas-tertiary font-heading">{new Date(content.publishedAt).toLocaleDateString("id-US", {dateStyle:"long"})}</p>
                     </div>
                   </div>

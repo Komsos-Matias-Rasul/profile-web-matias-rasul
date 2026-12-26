@@ -34,15 +34,6 @@ const nextConfig = {
       },
     ],
   },
-  async redirects() {
-    return [
-      {
-        source: "/zaitun",
-        destination: "/zaitun/2026/12",
-        permanent: false
-      }
-    ]
-  }
 };
 
 export default nextConfig;

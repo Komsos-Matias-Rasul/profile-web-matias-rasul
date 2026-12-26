@@ -8,6 +8,7 @@ import Image from "next/image"
 
 import 'swiper/css'
 import Link from "next/link"
+import { sanitizePlainText } from "@/helpers/text"
 // import { getTopArticles } from "@/actions/articles"
 
 const getTopArticle = async (editionId, callback) => {
@@ -73,7 +74,7 @@ const TopCarousell = ({ editionId }) => {
                             />
                         </div >
                         <div className="absolute bottom-0 left-0 w-full h-1/2 bg-gradient-to-b from-xmas-primary/0 to-xmas-primary/75" />
-                        <Link href={`/zaitun/${item.year}/${item.editionId}/${item.slug}`} className="absolute bottom-4 left-4 text-3xl md:text-4xl lg:text-6xl text-xmas-neutral font-ibara font-bold hover:underline">{item.title}</Link>
+                        <Link href={`/zaitun/${item.year}/${item.editionId}/${item.slug}`} className="absolute bottom-4 left-4 right-4 text-3xl md:text-4xl lg:text-6xl text-xmas-neutral font-ibara font-bold hover:underline break-words">{sanitizePlainText(item.title)}</Link>
                       </div>
                     </SwiperSlide>
                   )
@@ -132,11 +133,11 @@ const TopCarousell = ({ editionId }) => {
                       </div>
                     </Link>
                     <Link href={`/zaitun/${item.year}/${item.editionId}/${item.slug}`}>
-                      <h3 className="text-xl font-ibara font-medium text-xmas-primary line-clamp-3 lg:line-clamp-none">{item.title}</h3>
+                      <h3 className="text-xl font-ibara font-medium text-xmas-primary line-clamp-3 lg:line-clamp-none break-words">{sanitizePlainText(item.title)}</h3>
                     </Link>
                     <div className="flex items-center gap-2">
-                      <div>
-                        <p className="text-xs text-xmas-secondary uppercase">{item.writerName}</p>
+                      <div className="min-w-0">
+                        <p className="text-xs text-xmas-secondary uppercase break-words">{sanitizePlainText(item.writerName)}</p>
                         <p className="text-xs text-xmas-tertiary">{new Date(item.publishedAt).toLocaleDateString('id-US', {
                           dateStyle: 'long'
                         })}</p>
